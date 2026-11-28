@@ -2,12 +2,20 @@
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "plugin-marketplace",
   "owner": {
-    "name": "Miguel"
+    "name": "mgasca"
   },
   "metadata": {
     "description": "A collection of Claude Code plugins.",
     "version": "0.1.0",
     "pluginRoot": "./plugins"
   },
-  "plugins": []
+  "plugins": [
+    {
+      "name": "architecture",
+      "source": "./plugins/architecture",
+      "description": "Adds Claude support for dealing with Architecture artifacts including decision records and architecture descriptions as narratives (as described by Mark Richards and Neal Ford).",
+      "version": "0.1.0",
+      "category": "architecture"
+    }
+  ]
 }

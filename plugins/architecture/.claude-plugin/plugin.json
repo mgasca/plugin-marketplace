@@ -1,0 +1,9 @@
+{
+  "name": "architecture",
+  "description": "Adds Claude support for dealing with Architecture artifacts including decision records and architecture descriptions as narratives (as described by Mark Richards and Neal Ford).",
+  "version": "0.1.0",
+  "author": {
+    "name": "mgasca"
+  },
+  "keywords": ["architecture", "adr", "decision-records", "architecture narrative", "architeture description", "narrative", "storytelling"]
+}
