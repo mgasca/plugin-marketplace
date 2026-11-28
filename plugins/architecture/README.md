@@ -36,7 +36,7 @@ The skills work in any git repository and assume these defaults. A repository's 
 | Architecture model | the single `docs/architecture/*.architecture.json` | Optional; its `metadata.adrs` is checked against the records |
 | Story cards | `docs/stories/*.md` with an `adrs:` list | Optional |
 | Sweep reports | `docs/sweeps/adr/<stamp>.md` | Written by `adr-sweep` |
-| Narratives | `docs/narratives/<system>/` parts → `docs/narratives/<system>-narrative.md` | Written by `narrative-builder` |
+| Narratives | `docs/narratives/<subject>/` parts → `docs/narratives/<subject>-narrative.md` | Written by `narrative-builder` |
 | Default branch | `origin/HEAD`, else `origin/main` | |
 
 If the repository wraps the validator or stitcher in its own task recipe, the skills use that instead.

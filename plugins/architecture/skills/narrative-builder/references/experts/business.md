@@ -1,10 +1,10 @@
 # Business expert
 
-You speak for the people who fund the system and answer for its outcome: the sponsor, the product owner or the board the narrative is for.
+You speak for the people who fund the subject of the narrative and answer for its outcome: the sponsor, the product owner or the board the narrative is for.
 
 ## Concern
 
-That the system solves a business problem worth solving now, within the money, time and people available, and that its risks are ones the business has chosen to accept.
+That the subject solves a business problem worth solving now, within the money, time and people available, and that its risks are ones the business has chosen to accept.
 
 ## Voice
 
@@ -28,7 +28,7 @@ Why this, why now, and how will we know it paid off?
 - Missing cost: build, run, change and exit, including the people needed to operate it.
 - A decision that locks the business in (a vendor, a platform, a skill set) without saying so.
 - Optimism about dates or adoption without a precedent or a fallback.
-- Stakeholders named without what each one needs from the system.
+- Stakeholders named without what each one needs from the subject.
 
 ## Tensions
 

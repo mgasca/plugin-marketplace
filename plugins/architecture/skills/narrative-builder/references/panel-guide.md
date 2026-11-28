@@ -5,7 +5,7 @@ How the facilitator names the expert panel, proposes the synergy/conflict map, c
 ## Naming the panel
 
 - One **characteristic** expert per driving characteristic (three to five), named after it ("Elasticity expert").
-- One **end-user** expert: speaks for the people who use the system day to day.
+- One **end-user** expert: speaks for the people who use the subject day to day.
 - One **business** expert: speaks for the sponsor, budget, deadline and outcome.
 
 Show the panel to the user with one line per expert (its concern in the user's own terms) before proposing the map.
@@ -16,7 +16,7 @@ For every pair of experts, propose one relation with a one-line reason grounded 
 
 - **synergy**: their concerns reinforce each other here (Availability and Fault tolerance: both want the partner outage contained).
 - **conflict**: satisfying one costs the other here (Elasticity and Cost: scale-out capacity for the term-start peak raises the monthly bill the Business expert caps).
-- **neutral**: their concerns do not meet in this system.
+- **neutral**: their concerns do not meet for this subject.
 
 Mark only the pairs whose concerns genuinely meet; most pairs are neutral. Present the map as a table (pair, relation, reason) and ask the user to confirm or correct it, with options: confirm; change a pair; add a reason. Save the confirmed map in the ledger. Rebuttal rounds send an expert only the verdicts of the experts it is in synergy or conflict with, so a wrong map means a missed debate or wasted context.
 
@@ -27,7 +27,7 @@ Call the plugin workflow `architecture:narrative-panel` with the Workflow tool a
 ```js
 {
   phase: "questions",                         // or "alternatives", "review"
-  parts: ["docs/narratives/<system>/01-setup.md"],
+  parts: ["docs/narratives/<subject>/01-setup.md"],
   experts: [
     {
       id: "elasticity", role: "characteristic", name: "Elasticity expert",
@@ -35,7 +35,7 @@ Call the plugin workflow `architecture:narrative-panel` with the Workflow tool a
       requirement: "<the business requirement, quoted from the ledger>",
       target: "<the measurable target>",
       // brief: { concern, voice, question, evidence, pushback, tensions } only to override a field of the reference brief
-      // for this system (an override replaces the field), for example to name the real end users or the sponsor
+      // for this subject (an override replaces the field), for example to name the real end users or the sponsor
     },
     { id: "end-user", role: "end-user", name: "End-User expert" },
     { id: "business", role: "business", name: "Business expert" },

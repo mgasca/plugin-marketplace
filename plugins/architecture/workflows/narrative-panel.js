@@ -15,7 +15,7 @@ export const meta = {
 //
 // args: {
 //   phase: 'questions' | 'alternatives' | 'review',
-//   parts: ['docs/narratives/<system>/01-setup.md', ...]   repo-relative; the only narrative files the experts read
+//   parts: ['docs/narratives/<subject>/01-setup.md', ...]   repo-relative; the only narrative files the experts read
 //   experts: [{ id, role: 'characteristic' | 'end-user' | 'business', name,
 //               characteristic, requirement, target,         characteristic experts only (characteristic required)
 //               brief: { concern, voice, question, evidence, pushback, tensions } }]   optional field overrides

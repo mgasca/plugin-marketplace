@@ -1,6 +1,6 @@
 ## Act 3: Resolution
 
-<!-- Links resolve from docs/narratives/<system>-narrative.md, where this part is stitched: ../decisions/…, not ../../decisions/…. -->
+<!-- Links resolve from docs/narratives/<subject>-narrative.md, where this part is stitched: ../decisions/…, not ../../decisions/…. -->
 
 ### The architecture
 

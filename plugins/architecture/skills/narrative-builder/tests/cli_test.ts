@@ -163,7 +163,7 @@ Deno.test("Usage_errors_exit_2", () => {
   try {
     assertEquals(run(["--root", root, "--bogus"]).code, 2);
     assertEquals(run(["--root", root, "--check", "kata"]).code, 2);
-    assertEquals(run(["--root", root, "missing-system"]).code, 2);
+    assertEquals(run(["--root", root, "missing-subject"]).code, 2);
     assertEquals(run(["--root", root, "../escape"]).code, 2);
   } finally {
     Deno.removeSync(root, { recursive: true });

@@ -12,11 +12,11 @@ The trigger, and what happens if nothing is done.
 
 | Role | Needs | Decides |
 | --- | --- | --- |
-| Role name | What they need from the system | What they decide |
+| Role name | What they need from the subject | What they decide |
 
 ### Users and scale
 
-Who uses the system, how many, how often and from where.
+Who uses the subject, how many, how often and from where.
 
 ### Scope
 

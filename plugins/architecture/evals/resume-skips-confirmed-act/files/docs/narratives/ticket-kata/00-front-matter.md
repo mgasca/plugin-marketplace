@@ -1,5 +1,5 @@
 ---
-system: Ticket Kata
+subject: Ticket Kata
 audience: Kata judges
 date: 2026-11-13
 status: draft

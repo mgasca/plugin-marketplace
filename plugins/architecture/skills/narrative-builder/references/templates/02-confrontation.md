@@ -1,6 +1,6 @@
 ## Act 2: Confrontation
 
-<!-- Links resolve from docs/narratives/<system>-narrative.md, where this part is stitched: ../decisions/…, not ../../decisions/…. -->
+<!-- Links resolve from docs/narratives/<subject>-narrative.md, where this part is stitched: ../decisions/…, not ../../decisions/…. -->
 
 ### Constraints
 
@@ -10,7 +10,7 @@ Technical: mandated platforms, systems to integrate, data that cannot move.
 
 ### Challenges
 
-What makes this system hard, each tied to a fact from Act 1.
+What makes this subject hard, each tied to a fact from Act 1.
 
 ### Driving characteristics
 

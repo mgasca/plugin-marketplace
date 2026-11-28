@@ -1,4 +1,4 @@
-# Ledger: System name
+# Ledger: Subject name
 
 Never published or stitched. The interview resumes from this file.
 
@@ -47,7 +47,7 @@ Never published or stitched. The interview resumes from this file.
 
 | Pair | Relation | Reason |
 | --- | --- | --- |
-| a / b | synergy / conflict / neutral | One line, specific to this system |
+| a / b | synergy / conflict / neutral | One line, specific to this subject |
 
 ### Rounds
 

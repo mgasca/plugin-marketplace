@@ -5,7 +5,7 @@ Role briefs for the narrative panel. The `narrative-panel` workflow (`architectu
 | File | Expert |
 | --- | --- |
 | [characteristic.md](characteristic.md) | One per driving architecture characteristic (at most five), specialised by the characteristic, the business requirement it serves and its measurable target |
-| [end-user.md](end-user.md) | The people who use the system |
+| [end-user.md](end-user.md) | The people who use the subject |
 | [business.md](business.md) | The people who pay for it and answer for the outcome |
 
 ## Brief fields
