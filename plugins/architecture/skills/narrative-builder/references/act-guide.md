@@ -1,6 +1,6 @@
 # Act guide
 
-For each act: what it must establish, the gaps that seed the ledger, example question batches and the confirmed summary. Gap identifiers (`S1`, `C1`, `R1`) are used in the ledger. Adapt the wording to the system and audience; the options in the examples are illustrations, so draw real options from what the user has already said.
+For each act: what it must establish, the gaps that seed the ledger, example question batches and the confirmed summary. Gap identifiers (`S1`, `C1`, `R1`) are used in the ledger. Adapt the wording to the subject and audience; the options in the examples are illustrations, so draw real options from what the user has already said.
 
 ## Act 1: Setup
 
@@ -9,15 +9,15 @@ The reader should finish Act 1 knowing what problem is being solved, for whom, w
 | Gap | Closed when the ledger has |
 | --- | --- |
 | S1 Problem | The business problem in one or two sentences, in business terms, not a solution. |
-| S2 Context | Where the system sits: the organisation, existing systems, the market or domain. |
+| S2 Context | Where the subject sits: the organisation, the system it is part of (if any), existing systems, the market or domain. |
 | S3 Motive | Why the business is doing this: the outcome it wants, with a measure where possible. |
 | S4 Why now | The trigger (deadline, growth, incident, regulation, competitor) and what happens if nothing is done. |
 | S5 Stakeholders | Each major player by role (and name when the user offers one): what they need, what they decide, what worries them. |
-| S6 Users | Who uses the system, how many, how often, from where, and what a good day looks like for them. |
+| S6 Users | Who uses the subject, how many, how often, from where, and what a good day looks like for them. |
 | S7 Scope | What is in and out, including systems this one must not replace. |
 | S8 Vocabulary | The domain terms the narrative uses, each with a one-line definition and no synonyms. |
 
-**Example first batch** (system, audience, problem, mode):
+**Example first batch** (subject, audience, problem, mode):
 
 1. "Who is this narrative for?" Options: an architecture review board; a kata panel of judges; new team members; executives deciding funding.
 2. "Which best describes the problem?" Options drawn from the user's opening message, plus "something else".
@@ -43,7 +43,7 @@ The reader should finish Act 2 understanding why the problem is hard and which f
 | --- | --- |
 | C1 Business constraints | Budget, deadline, team size and skills, contracts, regulation, organisational rules. |
 | C2 Technical constraints | Mandated platforms, existing systems to integrate, data that cannot move, standards. |
-| C3 Challenges | What makes this system unusual or hard, each tied to an Act 1 fact. |
+| C3 Challenges | What makes this subject unusual or hard, each tied to an Act 1 fact. |
 | C4 Characteristics | The driving set from K2, written with requirement and target. |
 | C5 Alternatives | For each major decision: at least two alternatives with their trade-offs against the driving characteristics and constraints. |
 | C6 Panel verdicts | The `alternatives` round settled: each strong objection is answered, accepted as a trade-off, or kept as an open question. |

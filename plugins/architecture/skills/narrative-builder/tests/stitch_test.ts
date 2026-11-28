@@ -1,7 +1,7 @@
 import { assert, assertEquals, assertStringIncludes } from "@std/assert";
 import { generatedNote, hasParts, partsToRemove, stitch } from "../scripts/stitch/narrative.ts";
 
-const front = "---\ntitle: Kata narrative\nsystem: kata\nstatus: draft\n---\n";
+const front = "---\ntitle: Kata narrative\nsubject: kata\nstatus: draft\n---\n";
 
 function parts(extra: Record<string, string> = {}): Map<string, string> {
   return new Map(Object.entries({
@@ -20,8 +20,8 @@ function stitched(files: Map<string, string>, note = true): string {
   return result.text;
 }
 
-function errors(files: Map<string, string>, system = "kata"): string {
-  const result = stitch(system, files, { note: true });
+function errors(files: Map<string, string>, subject = "kata"): string {
+  const result = stitch(subject, files, { note: true });
   assert(!result.ok, "expected the stitch to fail");
   return result.errors.join("\n");
 }
@@ -76,8 +76,8 @@ Deno.test("The_front_matter_part_must_start_with_a_yaml_block", () => {
   assertStringIncludes(errors(parts({ "00-front-matter.md": "title: no fences\n" })), "front-matter block");
 });
 
-Deno.test("The_system_name_must_be_kebab_case", () => {
-  assertStringIncludes(errors(parts(), "My_System"), "kebab-case");
+Deno.test("The_subject_name_must_be_kebab_case", () => {
+  assertStringIncludes(errors(parts(), "My_Subject"), "kebab-case");
 });
 
 Deno.test("A_diagram_directive_is_replaced_by_a_fenced_mermaid_block", () => {
@@ -134,7 +134,7 @@ Deno.test("Build_mode_removes_parts_and_ledger_but_keeps_slides_and_their_diagra
   ]);
 });
 
-// Parts are copied as-is into docs/narratives/<system>-narrative.md, so links resolve from there.
+// Parts are copied as-is into docs/narratives/<subject>-narrative.md, so links resolve from there.
 Deno.test("A_link_written_relative_to_the_part_folder_is_an_error_with_the_fix", () => {
   const text = errors(parts({
     "03-resolution.md": "## Act 3: Resolution\n\nSee [ADR-0001](../../decisions/0001-use-a-queue.md#context).\n",

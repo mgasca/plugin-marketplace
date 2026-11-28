@@ -1,8 +1,8 @@
 ---
-title: System name architecture narrative
+title: Subject name architecture narrative
 ---
 
-# System name
+# Subject name
 
 Architecture narrative for the audience
 
@@ -15,7 +15,7 @@ Architecture narrative for the audience
 
 ```mermaid
 flowchart LR
-  user["User role"] --> system["System name"]
+  user["User role"] --> subject["Subject name"]
 ```
 
 ---

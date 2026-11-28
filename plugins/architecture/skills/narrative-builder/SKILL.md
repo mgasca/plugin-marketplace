@@ -1,6 +1,6 @@
 ---
 name: narrative-builder
-description: Interview the user and draft a three-act Architecture Narrative (Act 1 Setup, Act 2 Confrontation, Act 3 Resolution) for any system, stress-tested by a panel of expert agents, written to docs/narratives/<system>/ part files and stitched into docs/narratives/<system>-narrative.md. Modes build (default), keep-parts, stitch-only and slides. Use when the user asks to write, build, draft, resume, revise, restitch or present an architecture narrative, an architecture story, a kata presentation or a review-board explanation of a system's architecture, or asks for slides of one, even if they don't say "narrative".
+description: Interview the user and draft a three-act Architecture Narrative (Act 1 Setup, Act 2 Confrontation, Act 3 Resolution) for any subject (a software system, a container or component within one, or anything else with an architecture), stress-tested by a panel of expert agents, written to docs/narratives/<subject>/ part files and stitched into docs/narratives/<subject>-narrative.md. Modes build (default), keep-parts, stitch-only and slides. Use when the user asks to write, build, draft, resume, revise, restitch or present an architecture narrative, an architecture story, a kata presentation or a review-board explanation of a system's, container's or component's architecture, or asks for slides of one, even if they don't say "narrative".
 ---
 
 # Architecture narrative builder
@@ -13,10 +13,10 @@ The expert panel runs as the plugin workflow `architecture:narrative-panel`, whi
 
 ## Terms
 
-- **System**: what is narrated, named by a kebab-case slug (`payments`, `ticket-kata`). Its parts live in `docs/narratives/<system>/`; the published file is `docs/narratives/<system>-narrative.md`.
+- **Subject**: what is narrated. It may be a software system, a container or component within one (in C4 terms), a whole landscape, or something outside C4 altogether; say "subject", not "system", unless it is one. It is named by a kebab-case slug (`payments`, `ticket-kata`). Its parts live in `docs/narratives/<subject>/`; the published file is `docs/narratives/<subject>-narrative.md`.
 - **Part**: one of `00-front-matter.md`, `01-setup.md`, `02-confrontation.md`, `03-resolution.md`, `04-assumptions.md` and the optional `05-panel.md`. Templates: [references/templates/](references/templates/).
-- **Links in parts**: a part is copied as-is into `docs/narratives/<system>-narrative.md`, so every relative link in it is written from that file, not from the part's folder: `../decisions/0042-….md`, never `../../decisions/0042-….md`. The stitcher rejects a link that leaves `docs/` from the stitched file. When it does, rewrite that path in the part to the stitched-relative form (same target), say which links you changed, and stitch again: it is a path fix, not a quality-check failure to ask about.
-- **Ledger**: `docs/narratives/<system>/ledger.md`, never published. It holds the gaps per act, contradictions, assumptions, the driving characteristics, the panel, the confirmed synergy/conflict map, the panel rounds run and which acts are confirmed. Template: [references/templates/ledger.md](references/templates/ledger.md).
+- **Links in parts**: a part is copied as-is into `docs/narratives/<subject>-narrative.md`, so every relative link in it is written from that file, not from the part's folder: `../decisions/0042-….md`, never `../../decisions/0042-….md`. The stitcher rejects a link that leaves `docs/` from the stitched file. When it does, rewrite that path in the part to the stitched-relative form (same target), say which links you changed, and stitch again: it is a path fix, not a quality-check failure to ask about.
+- **Ledger**: `docs/narratives/<subject>/ledger.md`, never published. It holds the gaps per act, contradictions, assumptions, the driving characteristics, the panel, the confirmed synergy/conflict map, the panel rounds run and which acts are confirmed. Template: [references/templates/ledger.md](references/templates/ledger.md).
 - **Gap**: something an act must establish that the user has not yet stated with enough precision. It is *open*, *closed* (answered, with the answer) or an *assumption* (`A<n>`, agreed by the user).
 - **Stitcher**: the bundled script that copies the parts, in order, into the published file. Run it from the repository root as `deno run --config ${CLAUDE_SKILL_DIR}/deno.json --frozen --no-prompt --allow-read --allow-write ${CLAUDE_SKILL_DIR}/scripts/stitch/stitch.ts [OPTIONS]`, written `stitch [OPTIONS]` below (`--root DIR` names the repository when you run it from elsewhere). It needs Deno 2. Use the repository's own wrapper recipe instead if it has one.
 - **Driving characteristic**: an architecture characteristic that shapes the design, tied to a business requirement the user stated and a measurable target.
@@ -25,7 +25,7 @@ The expert panel runs as the plugin workflow `architecture:narrative-panel`, whi
 
 Ask only for what is missing, in the first question batch:
 
-- **System** name and slug.
+- **Subject** name and slug, and what kind of thing it is (for example a system, a container in a named system, a component).
 - **Audience** (a review board, a kata panel, new contributors, executives): it sets depth and vocabulary.
 - **Material** the user wants you to read (a repository folder, ADRs, a brief). Read nothing else: the skill is generic and starts from scratch.
 - **Mode**, from the table below; build when none is named.
@@ -33,17 +33,17 @@ Ask only for what is missing, in the first question batch:
 
 | Mode | Triggers | Result |
 | --- | --- | --- |
-| build (default) | "write/build a narrative" | Interview, quality checks, then `stitch --remove-parts <system>`: only `<system>-narrative.md` remains (and `slides.md` when a deck exists). |
-| keep-parts | "keep the parts", "so I can edit acts later" | As build, but `stitch <system>`: the parts and ledger stay committed, and the published file carries a generated-file note. |
-| stitch-only | "restitch", "I edited Act 2" | No interview. Run the quality checks on the existing parts; stitch with `stitch <system>` only when they pass (see "Quality checks before stitching"). |
-| slides | "slides", "a deck", "present it" | Draft `docs/narratives/<system>/slides.md` from the confirmed parts (see "Slides"). Needs parts: in build mode, run it before the parts are removed. |
+| build (default) | "write/build a narrative" | Interview, quality checks, then `stitch --remove-parts <subject>`: only `<subject>-narrative.md` remains (and `slides.md` when a deck exists). |
+| keep-parts | "keep the parts", "so I can edit acts later" | As build, but `stitch <subject>`: the parts and ledger stay committed, and the published file carries a generated-file note. |
+| stitch-only | "restitch", "I edited Act 2" | No interview. Run the quality checks on the existing parts; stitch with `stitch <subject>` only when they pass (see "Quality checks before stitching"). |
+| slides | "slides", "a deck", "present it" | Draft `docs/narratives/<subject>/slides.md` from the confirmed parts (see "Slides"). Needs parts: in build mode, run it before the parts are removed. |
 
 ## Resume first
 
-Before asking anything, look for `docs/narratives/<system>/`.
+Before asking anything, look for `docs/narratives/<subject>/`.
 
 - If it holds `ledger.md`, read the ledger first. Continue at the first act it does not mark confirmed; read only that act's part and the parts its checks need. Never re-ask a closed gap or a confirmed answer; show a two-line recap of where the interview stands instead.
-- If only `<system>-narrative.md` exists (built without keep-parts), a revision means rebuilding the parts from it: propose that, and on agreement split it into the part templates before interviewing.
+- If only `<subject>-narrative.md` exists (built without keep-parts), a revision means rebuilding the parts from it: propose that, and on agreement split it into the part templates before interviewing.
 
 ## The interview loop
 
@@ -68,7 +68,7 @@ Keep batches small and the user in control: never more than four questions, neve
 
 ## Act 1: Setup
 
-Establish the business problem and its context, why the business is doing this and why now, the stakeholders and major players (named roles, what each needs and decides), the scope and its edges, and a common vocabulary (terms the narrative will use, each defined once). Write `00-front-matter.md` (the agreed schema: `system`, `audience`, `date`, `status: draft`, then the H1) and `01-setup.md`.
+Establish the business problem and its context, why the business is doing this and why now, the stakeholders and major players (named roles, what each needs and decides), the scope and its edges, and a common vocabulary (terms the narrative will use, each defined once). Write `00-front-matter.md` (the agreed schema: `subject`, `audience`, `date`, `status: draft`, then the H1) and `01-setup.md`.
 
 ## Driving characteristics
 
@@ -131,11 +131,11 @@ Run these on the parts in every mode before stitching, and report each as passed
 
 Stitch only once the quality checks pass or their failures are accepted (see above).
 
-- keep-parts and stitch-only: `stitch <system>`; then `stitch --check` passes.
-- build: `stitch --remove-parts <system>`, which stitches without the generated note and removes the parts and the ledger, keeping `slides.md` if it exists.
+- keep-parts and stitch-only: `stitch <subject>`; then `stitch --check` passes.
+- build: `stitch --remove-parts <subject>`, which stitches without the generated note and removes the parts and the ledger, keeping `slides.md` if it exists.
 - Set `status: final` only when the user says the narrative is final.
 - Deliver like any docs change, following the repository's branch and PR conventions. When the parts are kept, `stitch --check` fails on a hand edit to the stitched file: move the edit into the parts and restitch. Offer to add `stitch --check` to the repository's CI so that drift is caught at the PR.
 
 ## Slides
 
-Draft `docs/narratives/<system>/slides.md` from the confirmed parts with [references/templates/slides.md](references/templates/slides.md): a title slide, one section per act (its key points, not its prose), the driving characteristics with their targets, each diagram copied in as a fenced `mermaid` block from its `.mmd` file, the decisions as one line each, and the top risks. Show the outline to the user before writing it. Write `slides.md` as plain [Slidev](https://sli.dev) Markdown. If the repository already publishes decks (read `docs/narratives/README.md` or its docs site configuration), follow its conventions: it may apply its own theme, so leave out `theme`, `fonts` and `favicon`, and it may expect a `slides:` key in `00-front-matter.md` that links the narrative to its deck (add it, and restitch, only then). Otherwise the deck stands alone: present it with `npx @slidev/cli docs/narratives/<system>/slides.md` and export it with `npx @slidev/cli export`. The deck is a draft and can lag later edits to the parts; redraft it on request.
+Draft `docs/narratives/<subject>/slides.md` from the confirmed parts with [references/templates/slides.md](references/templates/slides.md): a title slide, one section per act (its key points, not its prose), the driving characteristics with their targets, each diagram copied in as a fenced `mermaid` block from its `.mmd` file, the decisions as one line each, and the top risks. Show the outline to the user before writing it. Write `slides.md` as plain [Slidev](https://sli.dev) Markdown. If the repository already publishes decks (read `docs/narratives/README.md` or its docs site configuration), follow its conventions: it may apply its own theme, so leave out `theme`, `fonts` and `favicon`, and it may expect a `slides:` key in `00-front-matter.md` that links the narrative to its deck (add it, and restitch, only then). Otherwise the deck stands alone: present it with `npx @slidev/cli docs/narratives/<subject>/slides.md` and export it with `npx @slidev/cli export`. The deck is a draft and can lag later edits to the parts; redraft it on request.

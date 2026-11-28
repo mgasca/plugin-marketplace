@@ -1,12 +1,12 @@
 #!/usr/bin/env -S deno run --allow-read --allow-write
-// Stitches docs/narratives/<system>/ parts into docs/narratives/<system>-narrative.md.
-//   stitch [SYSTEM...]            stitch the named systems, or every system with parts
-//   stitch --check                fail when a stitched narrative differs from a fresh stitch of its parts
-//   stitch --remove-parts SYSTEM  build mode: stitch without the generated note, then remove the parts
+// Stitches docs/narratives/<subject>/ parts into docs/narratives/<subject>-narrative.md.
+//   stitch [SUBJECT...]            stitch the named subjects, or every subject with parts
+//   stitch --check                 fail when a stitched narrative differs from a fresh stitch of its parts
+//   stitch --remove-parts SUBJECT  build mode: stitch without the generated note, then remove the parts
 import { dirname, join, resolve } from "@std/path";
-import { hasParts, isSystemName, outputName, type PartFiles, partsToRemove, stitch } from "./narrative.ts";
+import { hasParts, isSubjectName, outputName, type PartFiles, partsToRemove, stitch } from "./narrative.ts";
 
-const usage = "usage: stitch [--root DIR] [--check | --remove-parts SYSTEM | SYSTEM...]";
+const usage = "usage: stitch [--root DIR] [--check | --remove-parts SUBJECT | SUBJECT...]";
 
 function exists(path: string): boolean {
   try {
@@ -36,7 +36,7 @@ function readParts(dir: string): PartFiles {
 }
 
 /** Every directory under docs/narratives that holds parts, sorted. */
-function systemsWithParts(narratives: string): string[] {
+function subjectsWithParts(narratives: string): string[] {
   if (!exists(narratives)) return [];
   return [...Deno.readDirSync(narratives)]
     .filter((entry) => entry.isDirectory && hasParts(readParts(join(narratives, entry.name)).keys()))
@@ -44,13 +44,13 @@ function systemsWithParts(narratives: string): string[] {
     .sort();
 }
 
-function report(system: string, errors: string[]): void {
-  for (const error of errors) console.error(`docs/narratives/${system}/${error}`);
+function report(subject: string, errors: string[]): void {
+  for (const error of errors) console.error(`docs/narratives/${subject}/${error}`);
 }
 
 export function main(args: string[]): number {
   let root: string | undefined, check = false, remove: string | undefined;
-  const systems: string[] = [], pending = [...args];
+  const subjects: string[] = [], pending = [...args];
   // `deno task … stitch -- --root <repo>` passes the separator through to the script.
   if (pending[0] === "--") pending.shift();
   while (pending.length) {
@@ -64,16 +64,16 @@ export function main(args: string[]): number {
     } else if (arg.startsWith("-")) {
       console.error(`unknown option: ${arg}\n${usage}`);
       return 2;
-    } else systems.push(arg);
+    } else subjects.push(arg);
   }
-  if ([check, remove !== undefined, systems.length > 0].filter(Boolean).length > 1) {
+  if ([check, remove !== undefined, subjects.length > 0].filter(Boolean).length > 1) {
     console.error(usage);
     return 2;
   }
   const narratives = join(root ?? repoRoot(), "docs", "narratives");
-  for (const system of [...systems, ...(remove === undefined ? [] : [remove])]) {
-    if (!isSystemName(system) || !exists(join(narratives, system))) {
-      console.error(`no part directory docs/narratives/${system}/`);
+  for (const subject of [...subjects, ...(remove === undefined ? [] : [remove])]) {
+    if (!isSubjectName(subject) || !exists(join(narratives, subject))) {
+      console.error(`no part directory docs/narratives/${subject}/`);
       return 2;
     }
   }
@@ -89,27 +89,28 @@ export function main(args: string[]): number {
   }
 
   let failed = false;
-  const targets = systems.length ? systems : systemsWithParts(narratives);
-  for (const system of targets) {
-    const result = stitch(system, readParts(join(narratives, system)), { note: true });
+  const targets = subjects.length ? subjects : subjectsWithParts(narratives);
+  for (const subject of targets) {
+    const result = stitch(subject, readParts(join(narratives, subject)), { note: true });
     if (!result.ok) {
-      report(system, result.errors);
+      report(subject, result.errors);
       failed = true;
       continue;
     }
-    const output = join(narratives, outputName(system));
+    const output = join(narratives, outputName(subject));
     if (check) {
       const current = exists(output) ? Deno.readTextFileSync(output) : undefined;
       if (current !== result.text) {
+        const state = current === undefined ? "is missing" : "differs from its parts";
         console.error(
-          `docs/narratives/${outputName(system)} ${current === undefined ? "is missing" : "differs from its parts"}: ` +
-            `edit docs/narratives/${system}/ and restitch with \`stitch ${system}\``,
+          `docs/narratives/${outputName(subject)} ${state}: ` +
+            `edit docs/narratives/${subject}/ and restitch with \`stitch ${subject}\``,
         );
         failed = true;
       }
     } else {
       Deno.writeTextFileSync(output, result.text);
-      console.log(`stitched docs/narratives/${outputName(system)}`);
+      console.log(`stitched docs/narratives/${outputName(subject)}`);
     }
   }
   if (check && !failed) console.log(`narratives match their parts (${targets.length} with parts)`);
