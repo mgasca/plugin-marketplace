@@ -50,3 +50,11 @@ plugins/
    ```
 
 4. Validate: `claude plugin validate .`
+
+## CI
+
+[`.github/workflows/test.yml`](.github/workflows/test.yml) runs on every push to `main` and every pull request. It finds each `deno.json` under `plugins/` that defines a `test` task (skipping `fixtures/`, `evals/` and `node_modules/`) and runs `deno task test` in that folder, one job per suite. A plugin's tests are picked up as soon as it adds such a `deno.json`; nothing in the workflow needs editing.
+
+- List the suites locally: `.github/scripts/find-test-suites.sh`
+- Deno version: [`.deno-version`](.deno-version)
+- Branch protection: require the **Tests** check, which passes only when every suite does.
