@@ -1,0 +1,13 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "plugin-marketplace",
+  "owner": {
+    "name": "Miguel"
+  },
+  "metadata": {
+    "description": "A collection of Claude Code plugins.",
+    "version": "0.1.0",
+    "pluginRoot": "./plugins"
+  },
+  "plugins": []
+}
