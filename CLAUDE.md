@@ -10,7 +10,7 @@ A Claude Code plugin marketplace. `.claude-plugin/marketplace.json` is the catal
 claude plugin validate .
 ```
 
-Currently the only plugin is `plugins/architecture` (ADRs and architecture narratives).
+The plugins are `plugins/architecture` (ADRs and architecture narratives) and `plugins/review` (pre-merge code review, delivery-pipeline performance review, technical document review).
 
 ## Commands (architecture plugin)
 
@@ -22,6 +22,16 @@ cd plugins/architecture/skills/narrative-builder && deno task test
 cd plugins/architecture/tests && deno task test      # narrative-panel workflow with stubbed Workflow hooks
 cd plugins/architecture && claude plugin eval .      # evals/ (narrative-builder behaviour cases)
 ```
+
+## Commands (review plugin)
+
+```shell
+cd plugins/review/skills/delivery-performance-review && deno task test   # bundled ci-timings harness
+cd plugins/review/tests && deno task test     # code workflow (reviewer selection, cap) with stubbed Workflow hooks
+cd plugins/review && claude plugin eval .      # evals/ (delivery-performance-review and tech-doc cases)
+```
+
+The `review` plugin follows the same structure as `architecture` below: skills reference bundled files via `${CLAUDE_SKILL_DIR}` / `${CLAUDE_PLUGIN_ROOT}`, agents are namespaced (`review:skeptic`), and the `review:code` workflow is started from the skill of the same name, which also defines the by-hand path. Its reviewer set is data: the `KNOWN` and `DEFAULTS` lists in `workflows/code.js`, the reviewer table in `skills/code/SKILL.md`, the skeptic's per-reviewer *matters* table in `agents/skeptic.md` and the README must change together when a reviewer is added. `ci-timings` is a sampling-only cut of a larger harness (no baseline, trend or issue modes). Each Deno project's `test` task is discovered by `.github/scripts/find-test-suites.sh` for CI.
 
 From a skill folder, also: `deno fmt --check`, `deno lint`, `deno check scripts/**/*.ts tests/*_test.ts`. A single test: `deno test --no-prompt --allow-read --allow-write tests/stitch_test.ts` (copy the permission flags from that folder's `test` task; `adr-draft` also needs `--allow-run --allow-env`), optionally with `--filter "<name>"`. `fixtures/` folders are excluded from fmt/lint/test.
 

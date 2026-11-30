@@ -1,0 +1,9 @@
+{
+  "name": "review",
+  "description": "Adds Claude support for reviews: performance and security review of a branch before merge with skeptic verification, delivery-pipeline performance reviews from measured CI history, and clarity and simplicity reviews of technical documents.",
+  "version": "0.1.0",
+  "author": {
+    "name": "mgasca"
+  },
+  "keywords": ["review", "code review", "performance", "security", "privacy", "ci", "delivery", "runbook", "documentation"]
+}

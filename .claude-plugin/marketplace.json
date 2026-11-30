@@ -16,6 +16,13 @@
       "description": "Adds Claude support for dealing with Architecture artifacts including decision records and architecture descriptions as narratives (as described by Mark Richards and Neal Ford).",
       "version": "0.1.0",
       "category": "architecture"
+    },
+    {
+      "name": "review",
+      "source": "./plugins/review",
+      "description": "Adds Claude support for reviews: performance and security review of a branch before merge with skeptic verification, delivery-pipeline performance reviews from measured CI history, and clarity and simplicity reviews of technical documents.",
+      "version": "0.1.0",
+      "category": "review"
     }
   ]
 }
