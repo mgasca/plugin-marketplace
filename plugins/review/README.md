@@ -20,6 +20,7 @@ Claude Code plugin for reviews: code before merge, the delivery pipeline's speed
 | Agent | `review:performance-reviewer` | Code review, default: performance regressions |
 | Agent | `review:security-reviewer` | Code review, default: security and privacy defects |
 | Agent | `review:test-reviewer` | Code review, default: whether the change is proven by tests |
+| Agent | `review:simplicity-reviewer` | Code review, default: complexity the change does not need |
 | Agent | `review:compatibility-reviewer` | Code review, opt-in: breaking changes to APIs, schemas, migrations, config |
 | Agent | `review:decision-reviewer` | Code review, opt-in: fit with decision records and conventions |
 | Agent | `review:accessibility-reviewer` | Code review, opt-in: WCAG 2.2 AA in UI changes |
@@ -30,7 +31,7 @@ Claude Code plugin for reviews: code before merge, the delivery pipeline's speed
 
 ## Choosing reviewers
 
-`review:code` runs `correctness`, `performance`, `security` and `test` unless asked otherwise. Say "also check accessibility", "only security" or "skip performance", and the skill passes `add`, `reviewers` or `remove` to the workflow. A repository's own reviewer agent (`my-plugin:api-reviewer`) can be added by its full name, provided it returns the same findings shape.
+`review:code` runs `correctness`, `performance`, `security`, `test` and `simplicity` unless asked otherwise. Say "also check accessibility", "only security" or "skip performance", and the skill passes `add`, `reviewers` or `remove` to the workflow. A repository's own reviewer agent (`my-plugin:api-reviewer`) can be added by its full name, provided it returns the same findings shape.
 
 ## Requirements
 

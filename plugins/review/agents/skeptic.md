@@ -46,6 +46,7 @@ Several skeptics run at once on one checkout, so keep your reading proportional 
   | `accessibility` | the component library already provides the behaviour, or the element is not interactive or not exposed to assistive technology |
   | `docs-drift` | the document is not one readers follow (an archive, a dated record), or the change updates it elsewhere |
   | `arch-drift` | the model marks the element as planned or target state, the model is not at that level of detail, or the change updates the model elsewhere |
+  | `simplicity` | the simpler form drops behaviour the code needs (another caller or implementation, a stated planned use, a public interface, a shape the framework requires), the repository's conventions call for the structure, or the saving is too small for a reader to notice |
   | any other | the claimed harm does not follow from the evidence at the stated severity |
 
 ## Answer

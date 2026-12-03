@@ -2,7 +2,7 @@ export const meta = {
   name: 'code',
   description: 'Run the selected code reviewers in parallel, then three skeptics per finding',
   phases: [
-    { title: 'Review', detail: 'the selected reviewers, in parallel (default: correctness, performance, security, test)' },
+    { title: 'Review', detail: 'the selected reviewers, in parallel (default: correctness, performance, security, test, simplicity)' },
     { title: 'Verify', detail: 'three skeptics per finding, as each reviewer returns: true, reproduces, matters' },
   ],
 }
@@ -28,8 +28,8 @@ export const meta = {
 // Returns { confirmed, refuted, unexamined, reviewers, cap, agents }, or { invalid: [reasons] }
 // with no agent started. Each reviewers entry: { role, status, summary, count, judged, pastCap }.
 
-const KNOWN = ['correctness', 'performance', 'security', 'test', 'compatibility', 'decision', 'accessibility', 'docs-drift', 'arch-drift']
-const DEFAULTS = ['correctness', 'performance', 'security', 'test']
+const KNOWN = ['correctness', 'performance', 'security', 'test', 'compatibility', 'decision', 'accessibility', 'docs-drift', 'arch-drift', 'simplicity']
+const DEFAULTS = ['correctness', 'performance', 'security', 'test', 'simplicity']
 const SKEPTIC = 'review:skeptic'
 const SEVERITIES = ['critical', 'high', 'medium', 'low']
 const LENSES = ['true', 'reproduces', 'matters']
