@@ -63,20 +63,36 @@ const DEFAULTS = [
   "review:performance-reviewer",
   "review:security-reviewer",
   "review:test-reviewer",
+  "review:simplicity-reviewer",
 ];
 
-Deno.test("default set: correctness, performance, security and test", async () => {
+Deno.test("default set: correctness, performance, security, test and simplicity", async () => {
   const { result, calls } = await run(undefined, noFindings);
   assertEquals(reviewerCalls(calls), DEFAULTS);
   assertEquals(result.cap, 60);
-  assertEquals(result.agents, 4);
-  assertEquals(result.reviewers.map((r: Result) => r.status), ["reported", "reported", "reported", "reported"]);
+  assertEquals(result.agents, 5);
+  assertEquals(result.reviewers.map((r: Result) => r.status), [
+    "reported",
+    "reported",
+    "reported",
+    "reported",
+    "reported",
+  ]);
   assertEquals([result.confirmed, result.refuted, result.unexamined], [[], [], []]);
 });
 
 Deno.test("reviewers replaces the set and accepts short, -reviewer and full names", async () => {
   const { calls } = await run(
-    { reviewers: ["security", "arch-drift-reviewer", "review:decision-reviewer", "security", " docs-drift "] },
+    {
+      reviewers: [
+        "security",
+        "arch-drift-reviewer",
+        "review:decision-reviewer",
+        "security",
+        " docs-drift ",
+        "simplicity",
+      ],
+    },
     noFindings,
   );
   assertEquals(reviewerCalls(calls), [
@@ -84,6 +100,7 @@ Deno.test("reviewers replaces the set and accepts short, -reviewer and full name
     "review:arch-drift-reviewer",
     "review:decision-reviewer",
     "review:docs-drift-reviewer",
+    "review:simplicity-reviewer",
   ]);
 });
 
@@ -96,6 +113,7 @@ Deno.test("add and remove adjust the default set; other namespaces pass through"
     "review:correctness-reviewer",
     "review:security-reviewer",
     "review:test-reviewer",
+    "review:simplicity-reviewer",
     "review:accessibility-reviewer",
     "my-plugin:api-reviewer",
   ]);
@@ -162,16 +180,19 @@ Deno.test("a reviewer that returns nothing is reported and does not hold the oth
 });
 
 Deno.test("the cap keeps a fair share for reviewers still running and passes unused shares on", async () => {
-  // cap 28 → 24 skeptic slots; a share is 2 findings (6 slots) per reviewer.
+  // Four reviewers, cap 28 → 24 skeptic slots; a share is 2 findings (6 slots) per reviewer.
   const many = (prefix: string) => Array.from({ length: 10 }, (_, i) => finding(`${prefix}${i}.ts`));
-  const { result, calls } = await run({ cap: 28 }, ({ opts }) => {
-    if (opts.phase === "Review") {
-      const role = opts.agentType!;
-      const findings = role.includes("correctness") ? many("c") : role.includes("test") ? many("t") : [];
-      return { findings, summary: "" };
-    }
-    return { refuted: false, reason: "holds" };
-  });
+  const { result, calls } = await run(
+    { reviewers: ["correctness", "performance", "security", "test"], cap: 28 },
+    ({ opts }) => {
+      if (opts.phase === "Review") {
+        const role = opts.agentType!;
+        const findings = role.includes("correctness") ? many("c") : role.includes("test") ? many("t") : [];
+        return { findings, summary: "" };
+      }
+      return { refuted: false, reason: "holds" };
+    },
+  );
   const byRole = Object.fromEntries(result.reviewers.map((r: Result) => [r.role, [r.count, r.judged, r.pastCap]]));
   assertEquals(byRole["review:correctness-reviewer"], [10, 2, 8]); // three reviewers still running
   assertEquals(byRole["review:performance-reviewer"], [0, 0, 0]);

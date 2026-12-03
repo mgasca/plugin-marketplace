@@ -1,6 +1,6 @@
 ---
 name: code
-description: Review the current branch's code changes before asking for a merge. Runs a set of reviewer agents in parallel (by default correctness, performance, security and tests; optionally compatibility, decision records, accessibility, docs drift and architecture drift, or the repository's own reviewers), then has three skeptics try to refute each finding (true, reproduces, matters), and presents or posts the confirmed, refuted and unexamined findings. Read-only on the code; posts to a PR only when asked. Use when the user asks for a code review or a pre-merge review of a branch or PR, a review for any of those concerns, or "review before merge", and before asking for merge on a code change when the repository's delivery process calls for it. Not for docs-only changes (use review:tech-doc), nor for CI or pipeline speed (use review:delivery-performance-review).
+description: Review the current branch's code changes before asking for a merge. Runs a set of reviewer agents in parallel (by default correctness, performance, security, tests and simplicity; optionally compatibility, decision records, accessibility, docs drift and architecture drift, or the repository's own reviewers), then has three skeptics try to refute each finding (true, reproduces, matters), and presents or posts the confirmed, refuted and unexamined findings. Read-only on the code; posts to a PR only when asked. Use when the user asks for a code review or a pre-merge review of a branch or PR, a review for any of those concerns, or "review before merge", and before asking for merge on a code change when the repository's delivery process calls for it. Not for docs-only changes (use review:tech-doc), nor for CI or pipeline speed (use review:delivery-performance-review).
 ---
 
 # Code review
@@ -15,6 +15,7 @@ Independent reviewer agents read the branch's changes, each for one concern. Eac
 | `performance` | `review:performance-reviewer` | yes | Cost that grows with data, history or frequency |
 | `security` | `review:security-reviewer` | yes | Security and privacy defects against the repository's own rules |
 | `test` | `review:test-reviewer` | yes | Behaviour changes without a failing-first test, weak or disabled tests, flaky patterns |
+| `simplicity` | `review:simplicity-reviewer` | yes | Complexity the change does not need: one-use abstractions and options, indirection, duplication, reinvented helpers, dead code |
 | `compatibility` | `review:compatibility-reviewer` | | Breaking changes to APIs, schemas, migrations, configuration, CLIs, messages and stored data |
 | `decision` | `review:decision-reviewer` | | Contradictions with accepted decision records and conventions; significant decisions with no record |
 | `accessibility` | `review:accessibility-reviewer` | | WCAG 2.2 AA defects in UI changes |
