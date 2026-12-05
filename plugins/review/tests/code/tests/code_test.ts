@@ -131,11 +131,50 @@ Deno.test("invalid args return reasons and start no agent", async () => {
     ["empty after remove", { reviewers: ["security"], remove: ["security"] }],
     ["cap not above reviewers", { cap: 4 }],
     ["cap not an integer", { cap: "60" }],
+    // A prose or JSON-encoded string used to fall back to the default set without a word.
+    ["prose string", "Review the branch. Reviewers: correctness, test, compatibility."],
+    ["JSON-encoded string", '{"reviewers":["security"]}'],
+    ["a list", ["security"]],
+    ["unknown key", { reviewer: ["security"] }],
+    ["unsupported key", { reviewers: ["security"], target: "origin/develop" }],
+    ["base and range together", { base: "origin/develop", range: "a..b" }],
+    ["base not a ref", { base: "origin/main; rm -rf ." }],
+    ["base an option", { base: "--output=x" }],
+    ["base a range", { base: "a..b" }],
+    ["range without ..", { range: "ce4366e" }],
+    ["range with ...", { range: "a...b" }],
+    ["range from an option", { range: "--all..b" }],
   ];
   for (const [name, args] of cases) {
     const { result, calls } = await run(args, noFindings);
     assert(Array.isArray(result.invalid) && result.invalid.length > 0, `${name}: expected invalid`);
     assertEquals(calls.length, 0, `${name}: no agent should start`);
+  }
+});
+
+Deno.test("base and range reach every reviewer and skeptic prompt, and the result", async () => {
+  const oneFinding: Answer = ({ opts }) =>
+    opts.phase === "Review" ? { findings: [finding("a.ts")], summary: "one" } : { refuted: false, reason: "holds" };
+  const cases: [unknown, string[], string[]][] = [
+    [undefined, ["origin/main"], ["ignore uncommitted"]],
+    [{ base: "origin/develop" }, ["git merge-base HEAD origin/develop", "uncommitted and untracked"], ["origin/main"]],
+    [{ range: "ce4366e..d21f935" }, ["git diff ce4366e d21f935", "ignore uncommitted", "git show d21f935:"], [
+      "origin/main",
+    ]],
+    [{ range: "ce4366e.." }, ["git diff ce4366e HEAD", "ignore uncommitted"], ["origin/main", "git show"]],
+  ];
+  for (const [args, has, hasNot] of cases) {
+    const { result, calls } = await run(args, oneFinding);
+    const reviewer = calls.find((c) => c.opts.phase === "Review")!;
+    const skeptic = skepticCalls(calls)[0]!;
+    for (const text of has) {
+      assert(reviewer.prompt.includes(text), `${JSON.stringify(args)} reviewer: ${text}\n${reviewer.prompt}`);
+      assert(skeptic.prompt.includes(text), `${JSON.stringify(args)} skeptic: ${text}\n${skeptic.prompt}`);
+      assert(result.scope.includes(text), `${JSON.stringify(args)} scope: ${text}\n${result.scope}`);
+    }
+    for (const text of hasNot) {
+      assert(!reviewer.prompt.includes(text), `${JSON.stringify(args)} reviewer should not say: ${text}`);
+    }
   }
 });
 

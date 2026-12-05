@@ -20,7 +20,7 @@ You receive one finding that a reviewer agent reported on the current branch, an
 
 ## Start from the finding's own diff
 
-Several skeptics run at once on one checkout, so keep your reading proportional to the finding. First run `git diff "$(git merge-base HEAD origin/main)"...HEAD -- <the finding's file>` (or against the base the prompt names) and read the code around the line; widen to other files only when the claim depends on them. Do not re-review the whole branch.
+Several skeptics run at once on one checkout, so keep your reading proportional to the finding. First run `git diff "$(git merge-base HEAD origin/main)"...HEAD -- <the finding's file>` (or against the base the prompt names; for a range `<from>..<to>`, `git diff <from> <to> -- <the finding's file>`) and read the code around the line; widen to other files only when the claim depends on them. Do not re-review the whole branch.
 
 ## Checks you may run
 

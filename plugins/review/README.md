@@ -45,7 +45,7 @@ The skills work in any git repository hosted on GitHub and assume these defaults
 
 | What | Default | Notes |
 | --- | --- | --- |
-| Base for branch reviews | `origin/main` | Name another base, branch or PR when it differs |
+| Base for branch reviews | `origin/main` | Name another base, or a commit range to review only those commits (`review:code` args `base` / `range`) |
 | Agent guidance | `AGENTS.md` / `CLAUDE.md` | The reviewers read the guidance nearest each changed path, including its test commands |
 | Security design | decision records on auth, ownership, secrets, hosting | `security-reviewer` judges against them, and says when none exist |
 | Decision records | `docs/decisions/`, `docs/adr/` and similar | `decision-reviewer` judges against them, and stops when none exist |
