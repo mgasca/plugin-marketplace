@@ -10,7 +10,7 @@ A Claude Code plugin marketplace. `.claude-plugin/marketplace.json` is the catal
 claude plugin validate .
 ```
 
-The plugins are `plugins/architecture` (ADRs and architecture narratives) and `plugins/review` (pre-merge code review, delivery-pipeline performance review, technical document review).
+The plugins are `plugins/architecture` (ADRs and architecture narratives), `plugins/review` (pre-merge code review, delivery-pipeline performance review, technical document review) and `plugins/speckit` (delivery of a Spec Kit feature's tasks.md).
 
 ## Commands (architecture plugin)
 
@@ -32,6 +32,15 @@ cd plugins/review && claude plugin eval .      # evals/ (delivery-performance-re
 ```
 
 The `review` plugin follows the same structure as `architecture` below: skills reference bundled files via `${CLAUDE_SKILL_DIR}` / `${CLAUDE_PLUGIN_ROOT}`, agents are namespaced (`review:skeptic`), and the `review:code` workflow is started from the skill of the same name, which also defines the by-hand path. Its reviewer set is data: the `KNOWN` and `DEFAULTS` lists in `workflows/code.js`, the reviewer table in `skills/code/SKILL.md`, the skeptic's per-reviewer *matters* table in `agents/skeptic.md` and the README must change together when a reviewer is added. `ci-timings` is a sampling-only cut of a larger harness (no baseline, trend or issue modes). Each Deno project's `test` task is discovered by `.github/scripts/find-test-suites.sh` for CI.
+
+## Commands (speckit plugin)
+
+```shell
+cd plugins/speckit/skills/deliver && deno task test   # lib_test.ts (parser, scheduling, tracker page) and driver_test.ts, which runs tests/driver/run.sh
+cd plugins/speckit/tests && deno task test            # phase workflow with stubbed Workflow hooks
+```
+
+`speckit:deliver` starts `skills/deliver/scripts/run/driver.ts` in the user's repository; the driver's decisions are pure code in `lib.ts`, and `driver.ts` holds the processes, files and git. The driver and the `speckit:phase` workflow share a contract that must change together: the request and args the driver writes (`workflow`, `featureDir`, `step`, `groups`, `rules`, `repair`, `worktree`, `env`), the workflow's header comment and return value, `workflowSummary` in `lib.ts`, and section 3 of the skill. `tests/driver/run.sh` drives real git repositories in a temp folder with stand-ins for `claude` and `gh` (it needs `jq` and `flock`); its `claude` stand-in reads the JSON the headless prompt ends with. Per-repository inputs are `.specify/deliver/gates.json` and `.specify/deliver/agent-rules.md`; nothing in the plugin may name a particular repository's commands.
 
 From a skill folder, also: `deno fmt --check`, `deno lint`, `deno check scripts/**/*.ts tests/*_test.ts`. A single test: `deno test --no-prompt --allow-read --allow-write tests/stitch_test.ts` (copy the permission flags from that folder's `test` task; `adr-draft` also needs `--allow-run --allow-env`), optionally with `--filter "<name>"`. `fixtures/` folders are excluded from fmt/lint/test.
 
