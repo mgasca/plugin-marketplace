@@ -23,6 +23,13 @@
       "description": "Adds Claude support for reviews: performance and security review of a branch before merge with skeptic verification, delivery-pipeline performance reviews from measured CI history, and clarity and simplicity reviews of technical documents.",
       "version": "0.1.0",
       "category": "review"
+    },
+    {
+      "name": "speckit",
+      "source": "./plugins/speckit",
+      "description": "Adds Claude support for delivering Spec Kit features: runs a feature's whole tasks.md phase by phase, in parallel where phases do not need each other, with a gate after each step, one stacked pull request per phase and a live delivery tracker.",
+      "version": "0.1.0",
+      "category": "delivery"
     }
   ]
 }
