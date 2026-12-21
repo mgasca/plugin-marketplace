@@ -184,6 +184,10 @@ expect_eq "state: every phase done" "done done done" "$(jq -r '[.phases[].status
 grep -q '<!DOCTYPE html>' "$state/artifact/index.html" && ! grep -q 'http-equiv' "$state/artifact/index.html" && ok || bad "artifact page"
 grep -q 'http-equiv="refresh"' "$state/tracker.html" && ok || bad "local tracker reloads"
 
+expect_has "each gate command is timed in the log" 'test "$STUB_FEATURE" = 001-sample ' \
+  "$(jq -r 'select(.event == "gate_pass" and .step == "1-all") | .times' "$state/log.jsonl")"
+grep -q '^GATE: exit 0 after [0-9]* s: ' "$state/1-all.gate.txt" && ok || bad "gate file has no time line"
+
 # ---- a rerun has nothing to do ----
 drive "$r"
 expect_eq "rerun status" 0 "$status"
@@ -232,6 +236,19 @@ drive "$r"
 expect_eq "command gate status" 1 "$status"
 expect_has "command gate reason" 'step 3-all: `test ! -e fail-polish` failed (after 1 repair run)' "$out"
 expect_eq "command gate state" "done done failed" "$(jq -r '[.phases[].status] | join(" ")' "$r/.speckit-deliver/001-sample/state.json")"
+
+# ---- a finished phase that joins on a later run is gated first ----
+# The polish gate failed above with T007 ticked and committed, so the phase has no step left.
+drive "$r"
+expect_eq "finished phase, gate still failing: status" 1 "$status"
+expect_has "finished phase, gate still failing: reason" 'step 3-all: `test ! -e fail-polish` failed' "$out"
+expect_eq "finished phase, gate still failing: not in the stack" "001-sample-p01-setup 001-sample-p02-us1" "$(jq -r '[.[].branch] | join(" ")' "$r/.speckit-deliver/001-sample/stack.json")"
+git -C "$(wt "$r" 03)" rm -q fail-polish
+git -C "$(wt "$r" 03)" -c user.name=t -c user.email=t@example.test commit -qm "the gate can pass"
+drive "$r"
+expect_eq "finished phase, gate passing: status" 0 "$status"
+expect_has "finished phase, gate passing: gated before it joined" "gate_pass 3-all,run_end" "$(events "$r")"
+expect_eq "finished phase, gate passing: in the stack" "001-sample-p03-polish" "$(jq -r '.[-1].branch' "$r/.speckit-deliver/001-sample/stack.json")"
 
 # ---- phases that need only Setup run at the same time, and join the stack one by one ----
 # new_par_repo <name>: Setup, two stories that need only Setup, and Polish that needs both.
@@ -291,6 +308,28 @@ expect_eq "its own commit was replayed on the first" "$first" \
   "$(git -C "$r" branch --format='%(refname:short)' --points-at "$second~1" --list '001-sample-*' | paste -sd' ' -)"
 expect_has "the merge is logged" "merge_start" "$(events "$r")"
 expect_eq "every phase done" "done done done done" "$(jq -r '[.phases[].status] | join(" ")' "$r/.speckit-deliver/001-sample/state.json")"
+
+# ---- a phase holds a lane from its start until it has joined; gates.json's env may name it ----
+r=$(new_par_repo lanes)
+cat >"$tmp/lanes.json" <<JSON
+{ "env": { "LANE_DIR": "{worktrees}-target-{lane}", "LANE": "{lane}" }, "redGate": "warn", "red": ["true"],
+  "gates": { "default": ["echo \"\$SPECKIT_PHASE \$LANE \$LANE_DIR\" >>$r/lanes.txt"],
+             "polish": ["echo \"\$SPECKIT_PHASE \$LANE \$LANE_DIR\" >>$r/lanes.txt"] } }
+JSON
+STUB_SLEEP=2 drive "$r" --jobs 2 --gates "$tmp/lanes.json"
+expect_eq "lanes run status" 0 "$status"
+lane_of() { awk -v p="$1" '$1 == p {print $2}' "$r/lanes.txt" | sort -u | paste -sd' ' -; }
+expect_eq "the first phase runs alone, in lane 0" "0" "$(lane_of 01)"
+expect_eq "two phases at once hold lanes 0 and 1" "0 1" "$({ lane_of 02; lane_of 03; } | sort | paste -sd' ' -)"
+expect_eq "the phase after them takes lane 0 again" "0" "$(lane_of 04)"
+expect_eq "the lane's folder is beside the phase worktrees" "$r/.speckit-deliver/worktrees/001-sample-target-0" \
+  "$(awk '$1 == "01" {print $3}' "$r/lanes.txt" | sort -u)"
+r=$(new_par_repo lanes-one)
+sed "s|$tmp/lanes/|$tmp/lanes-one/|g" "$tmp/lanes.json" >"$tmp/lanes-one.json"
+drive "$r" --jobs 1 --worktree wt/phase --gates "$tmp/lanes-one.json"
+expect_eq "lanes with one job: run status" 0 "$status"
+expect_eq "one phase at a time: every phase in lane 0" "0" "$(awk '{print $2}' "$r/lanes.txt" | sort -u | paste -sd' ' -)"
+expect_eq "a relative --worktree gives an absolute folder" "$r/wt/phase-target-0" "$(awk '{print $3}' "$r/lanes.txt" | sort -u)"
 
 # ---- --jobs 1 runs the same phases one at a time ----
 r=$(new_par_repo serial)
@@ -556,6 +595,73 @@ expect_eq "session conflict status" 0 "$status"
 expect_has "session conflict: the merge repair is a request" "merge.answered.json" \
   "$(find "$r/.speckit-deliver/001-sample/requests" -name '*.merge.answered.json')"
 expect_eq "session conflict: every phase done" "done done done done" "$(jq -r '[.phases[].status] | join(" ")' "$r/.speckit-deliver/001-sample/state.json")"
+
+# ---- the red check stops at the first command that fails ----
+r=$(new_repo red-break)
+cat >"$tmp/red-break.json" <<JSON
+{ "redGate": "require", "red": ["true", "false", "touch $tmp/red-break.ran"], "gates": { "default": ["true"] } }
+JSON
+drive "$r" --from US1 --until US1 --gates "$tmp/red-break.json"
+expect_eq "red break status" 0 "$status"
+[[ ! -e $tmp/red-break.ran ]] && ok || bad "a red command ran after one had failed"
+
+# ---- a phase that changed no code gets the gate notCode names; a tests step and others do not ----
+r=$(new_repo not-code)
+cat >"$tmp/not-code.json" <<'JSON'
+{ "redGate": "off", "gates": { "default": ["false"], "setup": ["false"], "docs": ["true"], "tests": ["true"] },
+  "notCode": { "test": "test {trunk} = main", "gate": "docs" } }
+JSON
+drive "$r" --until 1 --gates "$tmp/not-code.json"
+expect_eq "not code: the named gate ran" 0 "$status"
+grep -q 'the "docs" gate' "$r/.speckit-deliver/001-sample/1-all.gate.txt" && ok || bad "not code: the gate file does not say so"
+r=$(new_repo is-code)
+sed 's/test {trunk} = main/false/' "$tmp/not-code.json" >"$tmp/is-code.json"
+drive "$r" --until 1 --repairs 0 --gates "$tmp/is-code.json"
+expect_eq "code: the phase's own gate ran" 1 "$status"
+
+# ---- preflight lines are notes, and a whileRunning command lives as long as the driver ----
+r=$(new_repo helpers)
+cat >"$tmp/helpers.json" <<JSON
+{ "redGate": "off", "gates": { "default": ["test -e $tmp/helper.up && ! test -e $tmp/helper.down"] },
+  "preflight": ["echo on battery; echo; echo the lid sleeps", "false"],
+  "whileRunning": ["trap 'touch $tmp/helper.down; exit' TERM; echo \$SPECKIT_DRIVER_PID >$tmp/helper.up; while :; do sleep 0.2; done"] }
+JSON
+drive "$r" --until 1 --gates "$tmp/helpers.json"
+expect_eq "helpers status" 0 "$status"
+expect_eq "preflight lines are notes" "on battery,the lid sleeps" \
+  "$(jq -r 'select(.event == "note") | .detail' "$r/.speckit-deliver/001-sample/log.jsonl" | paste -sd, -)"
+sleep 0.5
+[[ -e $tmp/helper.down ]] && ok || bad "the whileRunning command was not stopped at the end of the run"
+[[ $(<"$tmp/helper.up") =~ ^[0-9]+$ ]] && ok || bad "the whileRunning command did not get SPECKIT_DRIVER_PID"
+expect_eq "a note does not change a phase" "done" "$(jq -r '.phases[0].status' "$r/.speckit-deliver/001-sample/state.json")"
+
+# ---- layers already merged into the trunk: the next phase starts from the trunk ----
+merge_stack_into_main() { # <repo> <branch>: the owner merges the layer, and the trunk moves on
+  git -C "$1" -c user.name=t -c user.email=t@example.test merge -q --no-ff --no-edit "$2"
+  echo later >"$1/later.txt"
+  git -C "$1" add later.txt
+  git -C "$1" -c user.name=t -c user.email=t@example.test commit -qm "a later change on the trunk"
+}
+r=$(new_repo trunk-start)
+drive "$r" --until 1
+expect_eq "trunk start: first phase" 0 "$status"
+merge_stack_into_main "$r" 001-sample-p01-setup
+drive "$r" --from US1 --until US1
+expect_eq "trunk start: status" 0 "$status"
+expect_eq "trunk start: the new phase holds the trunk" "later" "$(cat "$(wt "$r" 02)/later.txt" 2>&1)"
+
+# ---- layers already merged into the trunk: a finished phase takes the trunk in, and is gated ----
+r=$(new_repo trunk-join)
+touch "$r/fail-polish" && git -C "$r" add fail-polish && git -C "$r" -c user.name=t -c user.email=t@example.test commit -qm "a failing gate"
+drive "$r"
+expect_eq "trunk join: the phase stopped at its gate" 1 "$status"
+git -C "$r" rm -q fail-polish && git -C "$r" -c user.name=t -c user.email=t@example.test commit -qm "the gate can pass"
+merge_stack_into_main "$r" 001-sample-p02-us1
+drive "$r"
+expect_eq "trunk join: status" 0 "$status"
+expect_eq "trunk join: the phase holds the trunk" "later" "$(cat "$(wt "$r" 03)/later.txt" 2>&1)"
+expect_has "trunk join: merged, then gated" "merge_start 3-all,gate_pass 3-all,run_end" "$(events "$r")"
+expect_eq "trunk join: its commits sit on the trunk" 0 "$(git -C "$(wt "$r" 03)" merge-base --is-ancestor main HEAD; echo $?)"
 
 # ---- two drivers on one feature ----
 r=$(new_repo lock)
