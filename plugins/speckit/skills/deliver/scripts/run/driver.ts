@@ -5,12 +5,15 @@ import {
   checkStep,
   deriveState,
   type Event,
+  expandEnv,
+  freeLane,
   overlay,
   parseLog,
   type PlannedPhase,
   planPhases,
   readyPhases,
   renderHtml,
+  sleptSeconds,
   type Step,
   workflowSummary,
 } from "./lib.ts";
@@ -38,7 +41,11 @@ For each step of a phase (a phase with a "### Tests" section runs as two steps, 
                  result to the request's "result" path and then creates its "done" path; the
                  driver waits for that file, however long it takes;
   2. runs the gate itself: a clean tree, every task of the step ticked with a "T0xx: " commit
-     or carrying a "- Deferred: <reason>" note, then the commands of the gates file;
+     or carrying a "- Deferred: <reason>" note, then the commands of the gates file, each with
+     its time in the gate output and in the log line's "times"; when the gates file has a
+     "notCode" test ({trunk} is the trunk) and it passes, the gate it names runs in place of the
+     phase's own, except on a tests step and after a merge; a tests step's "red" commands stop
+     at the first that fails;
   3. on a failed gate, runs the workflow once more with the gate's output, and gates again.
 
 When a phase's last step passes, the phase joins the stack, one phase at a time in the order
@@ -47,10 +54,18 @@ they pass: if phases joined since it started, the top of the stack is merged int
 replayed onto the top of the stack in place of the merge, taking each conflict's answer from the
 merge, and kept only if they give the same files as the merge (otherwise the merge stays, with a
 warning); then its branch is pushed as the next pull request of a native GitHub stack (gh stack
-link). Every event is a line of log.jsonl and redraws the tracker. When a phase stops, no new
-phase starts; the running ones finish and join, and the run stops with the reasons. It never
-merges a pull request, and it is safe to run again: ticked and deferred tasks are skipped, and a
-phase's branch and worktree are picked up again.
+link). Once the stack's top is merged into the trunk, the trunk stands for it: a new phase starts
+from the trunk, and a phase that joins takes the trunk in first. A phase that was already
+finished when the run started (an earlier run stopped before it joined) is gated before it is
+pushed, whether or not anything was merged into it. Every event is a line of log.jsonl and
+redraws the tracker. When a phase stops, no new phase starts; the running ones finish and join,
+and the run stops with the reasons. It never merges a pull request, and it is safe to run again:
+ticked and deferred tasks are skipped, and a phase's branch and worktree are picked up again.
+
+Beside all of this, the gates file's "preflight" commands run once at the start and each line
+they print is logged as a "note"; its "whileRunning" commands run for as long as the driver does
+(SPECKIT_DRIVER_PID is the driver's process); and a "note" is logged whenever the machine slept
+or froze for a minute or more.
 
   driver.ts <featureDir> [options]
     --from <phase>, --until <phase>   a phase number, a story (US1) or end; default: all
@@ -75,8 +90,10 @@ Exit status: 0 every planned phase passed, 1 stopped (the reason is the last log
 The default state folder ignores itself (it holds a .gitignore), so the repository's own
 .gitignore needs no entry. SPECKIT_CLAUDE names the claude program (the tests use a stand-in).
 Each process the driver starts gets SPECKIT_FEATURE and SPECKIT_PHASE (two digits), and the gates
-file's env may use {feature} and {phase}; a session request carries the same variables in its
-"env", for the workflow's agents to export.`;
+file's env may use {feature}, {phase}, {lane} and {worktrees}; a session request carries the same
+variables in its "env", for the workflow's agents to export. A phase holds a lane (0 to --jobs
+less 1) from its start until it has joined the stack, and {worktrees} is the --worktree base, so
+"{worktrees}-target-{lane}" names a build folder that the next phase in the lane finds warm.`;
 
 class Usage extends Error {}
 
@@ -375,6 +392,9 @@ async function main(argv: string[]): Promise<number> {
     redGate?: "warn" | "require" | "off";
     red?: string[];
     gates?: Record<string, string[]>;
+    notCode?: { test: string; gate: string };
+    preflight?: string[];
+    whileRunning?: string[];
   } = {};
   if (gatesFile) {
     try {
@@ -410,6 +430,16 @@ async function main(argv: string[]): Promise<number> {
   const saveStack = () => Deno.writeTextFileSync(stackFile, JSON.stringify(stack, null, 2) + "\n");
   const trunk = o.push && !o.dry ? `origin/${baseName}` : baseName;
   const stackTop = () => stack.length ? stack[stack.length - 1].branch : trunk;
+  /**
+   * What a phase's branch starts from and must hold before it joins: the stack's top, or the
+   * trunk once the top is merged into it (the owner merged the layers below, and the trunk may
+   * have moved on since), so that a phase is never pushed without the trunk's later changes.
+   * A layer merged by squash is not an ancestor of the trunk, and is not seen here.
+   */
+  const joinTop = async () => {
+    const top = stackTop();
+    return top !== trunk && (await gitOk(root, "merge-base", "--is-ancestor", top, trunk)) ? trunk : top;
+  };
 
   const branches = new Map<number, string>(); // phase number → its local branch
   for (
@@ -584,13 +614,18 @@ async function main(argv: string[]): Promise<number> {
   }
 
   // ---- one phase ----
-  const envFor = (n: number): Record<string, string> => {
-    const env: Record<string, string> = { SPECKIT_FEATURE: feature, SPECKIT_PHASE: pad(n) };
-    for (const [k, v] of Object.entries(gatesCfg.env ?? {})) {
-      env[k] = v.replaceAll("{feature}", feature).replaceAll("{phase}", pad(n));
-    }
-    return env;
-  };
+  // phase → its lane, from its start until it has joined the stack (lib.ts freeLane).
+  const lanes = new Map<number, number>();
+  const envFor = (n: number): Record<string, string> => ({
+    SPECKIT_FEATURE: feature,
+    SPECKIT_PHASE: pad(n),
+    ...expandEnv(gatesCfg.env ?? {}, {
+      feature,
+      phase: pad(n),
+      lane: String(lanes.get(n) ?? 0),
+      worktrees: wt.startsWith("/") ? wt : `${root}/${wt}`,
+    }),
+  });
 
   /**
    * Runs the speckit:phase workflow for one step, a repair or a merge repair, in the phase's
@@ -681,48 +716,82 @@ async function main(argv: string[]): Promise<number> {
     s: Step,
     dir: string,
     out: string,
-  ): Promise<{ reason: string | null; warning: string | null }> => {
+    afterMerge = false,
+  ): Promise<{ reason: string | null; warning: string | null; times: string }> => {
+    const g = await gateRun(s, dir, out, afterMerge);
+    return { reason: g.reason, warning: g.warning, times: g.times.join("; ") };
+  };
+  const gateRun = async (
+    s: Step,
+    dir: string,
+    out: string,
+    afterMerge: boolean,
+  ): Promise<{ reason: string | null; warning: string | null; times: string[] }> => {
+    const times: string[] = [];
     Deno.writeTextFileSync(out, "");
     const write = (t: string) => Deno.writeTextFileSync(out, t + "\n", { append: true });
     const status = await git(dir, "status", "--porcelain");
     if (status) {
       write(`GATE: uncommitted changes are left in the worktree:\n${status}`);
-      return { reason: `uncommitted changes left after step ${s.id}`, warning: null };
+      return { reason: `uncommitted changes left after step ${s.id}`, warning: null, times };
     }
     if (exists(`${await git(dir, "rev-parse", "--absolute-git-dir")}/MERGE_HEAD`)) {
       write("GATE: a merge is still in progress in the worktree");
-      return { reason: `a merge is left unfinished after step ${s.id}`, warning: null };
+      return { reason: `a merge is left unfinished after step ${s.id}`, warning: null, times };
     }
     const subjects = (await git(dir, "log", "--format=%s", `${trunk}..HEAD`)).split("\n").filter(Boolean);
     const check = checkStep(Deno.readTextFileSync(`${dir}/${tasksPath}`), s.tasks, subjects);
     if (!check.ok) {
       write(`GATE: tasks of step ${s.id} are not finished:\n${check.problems.join("\n")}`);
-      return { reason: check.problems.join("; "), warning: null };
+      return { reason: check.problems.join("; "), warning: null, times };
     }
     const env = envFor(s.phase);
-    for (const cmd of gateCommands(kindOf(s))) {
-      write(`GATE: $ ${cmd}`);
-      if ((await sh("bash", ["-c", cmd], { cwd: dir, env, log: out, group: true })).code !== 0) {
-        return { reason: `\`${cmd}\` failed`, warning: null };
+    // One gate command, with its time in the gate file and in the log line.
+    const run = async (cmd: string, label = "GATE") => {
+      write(`${label}: $ ${cmd}`);
+      const t0 = performance.now();
+      const code = (await sh("bash", ["-c", cmd], { cwd: dir, env, log: out, group: true })).code;
+      const secs = Math.round((performance.now() - t0) / 1000);
+      write(`GATE: exit ${code} after ${secs} s: ${cmd}`);
+      times.push(`${cmd} ${secs} s`);
+      return code;
+    };
+    // A phase that changed nothing the gates file's notCode test counts as code gets the cheaper
+    // gate it names. Never a tests step (its gate is already the cheap one, and the red check
+    // follows), and never the gate after a merge, which runs everything.
+    let kind = kindOf(s);
+    const nc = gatesCfg.notCode;
+    if (nc && !afterMerge && s.step !== "tests" && gatesCfg.gates?.[nc.gate]) {
+      const test = nc.test.replaceAll("{trunk}", trunk);
+      if ((await sh("bash", ["-c", test], { cwd: dir, env })).code === 0) {
+        write(`GATE: nothing changed since ${trunk} is code (the gates file's notCode): the "${nc.gate}" gate`);
+        kind = nc.gate;
       }
+    }
+    for (const cmd of gateCommands(kind)) {
+      if ((await run(cmd)) !== 0) return { reason: `\`${cmd}\` failed`, warning: null, times };
     }
     if (s.step === "tests" && (gatesCfg.redGate ?? "warn") !== "off") {
       let red = false;
+      // One failure is enough: the rest of the list is not run.
       for (const cmd of gatesCfg.red ?? []) {
-        write(`GATE (expected to fail): $ ${cmd}`);
-        if ((await sh("bash", ["-c", cmd], { cwd: dir, env, log: out, group: true })).code !== 0) red = true;
+        if ((await run(cmd, "GATE (expected to fail)")) !== 0) {
+          red = true;
+          break;
+        }
       }
       if (!red) {
         if (gatesCfg.redGate === "require") {
           return {
             reason: `the new tests of step ${s.id} pass before the implementation exists`,
             warning: null,
+            times,
           };
         }
-        return { reason: null, warning: "no new test fails before the implementation" };
+        return { reason: null, warning: "no new test fails before the implementation", times };
       }
     }
-    return { reason: null, warning: null };
+    return { reason: null, warning: null, times };
   };
 
   /** The gate, with up to --repairs repair runs. Returns the reason the step stopped, or null. */
@@ -730,13 +799,13 @@ async function main(argv: string[]): Promise<number> {
     const id = s.id;
     const out = `${state}/${id}${tag}.gate.txt`;
     for (let attempt = 0;; attempt++) {
-      const g = await gate(s, dir, out);
+      const g = await gate(s, dir, out, tag !== "");
       if (g.reason === null) {
         if (g.warning) await log("gate_warn", { phase: s.phase, step: id, detail: g.warning });
-        await log("gate_pass", { phase: s.phase, step: id });
+        await log("gate_pass", { phase: s.phase, step: id, times: g.times });
         return null;
       }
-      await log("gate_fail", { phase: s.phase, step: id, detail: g.reason });
+      await log("gate_fail", { phase: s.phase, step: id, detail: g.reason, times: g.times });
       if (attempt >= o.repairs) {
         return `step ${id}: ${g.reason} (after ${attempt} repair run${attempt === 1 ? "" : "s"})`;
       }
@@ -772,7 +841,7 @@ async function main(argv: string[]): Promise<number> {
     if (!dir) {
       dir = `${wt}-p${pad(p.n)}`;
       if (branches.has(p.n)) await git(root, "worktree", "add", "--quiet", dir, branch);
-      else await git(root, "worktree", "add", "--quiet", "-b", branch, dir, stackTop());
+      else await git(root, "worktree", "add", "--quiet", "-b", branch, dir, await joinTop());
     }
     if (await git(dir, "status", "--porcelain")) {
       throw new Error(`the worktree ${dir} has uncommitted changes; commit or remove them, then run again`);
@@ -849,7 +918,7 @@ async function main(argv: string[]): Promise<number> {
   /** Puts a phase that passed on top of the stack, and pushes it. Returns why it could not, or null. */
   const join = async (p: PlannedPhase, dir: string): Promise<string | null> => {
     const branch = branchOf(p);
-    const topBranch = stackTop();
+    const topBranch = await joinTop();
     const last = p.steps[p.steps.length - 1] ??
       {
         id: `${p.n}-all`,
@@ -908,6 +977,12 @@ async function main(argv: string[]): Promise<number> {
           detail: `the merge with the stack is kept, so a rebase of the stack will meet its conflicts again: ${kept}`,
         });
       }
+    } else if (!p.steps.length) {
+      // A phase that was finished before this run started (a run stopped between its last
+      // step and its join, or its gate failed with every task ticked): no gate of this run
+      // has seen the branch, so it is gated as after a merge before it is pushed.
+      const stopped = await gateWithRepairs(last, dir, ".join");
+      if (stopped) return `phase ${p.n}, finished before this run: ${stopped}`;
     }
     if (o.push) {
       const why = await publish(branch, dir);
@@ -975,6 +1050,59 @@ This pull request is one layer of a stack: review and merge the layers from the 
       plan.reduce((a, p) => a + p.steps.length, 0)
     } steps, up to ${o.jobs} at once, trunk ${baseName}`,
   });
+  // The gates file's preflight: each line a command prints is a note for whoever watches the run
+  // (what may put the machine to sleep, in this repository). A failing command stops nothing.
+  const helperEnv = { ...envFor(0), SPECKIT_DRIVER_PID: String(Deno.pid) };
+  for (const cmd of gatesCfg.preflight ?? []) {
+    const r = await sh("bash", ["-c", cmd], { cwd: root, env: helperEnv });
+    for (const line of r.out.split("\n").map((l) => l.trim()).filter(Boolean)) {
+      await log("note", { detail: line });
+    }
+  }
+  // The gates file's whileRunning: commands that run beside the driver for as long as it does
+  // (keeping the machine awake, say). Each is its own process group where setsid is installed,
+  // stopped when the run ends; SPECKIT_DRIVER_PID lets a command end by itself if the driver is
+  // killed outright.
+  const helpers: number[] = [];
+  for (const cmd of gatesCfg.whileRunning ?? []) {
+    if (setsid === null) setsid = await have("setsid");
+    const child = new Deno.Command(setsid ? "setsid" : "bash", {
+      args: setsid ? ["bash", "-c", cmd] : ["-c", cmd],
+      cwd: root,
+      env: helperEnv,
+      stdin: "null",
+      stdout: "null",
+      stderr: "null",
+    }).spawn();
+    child.unref();
+    const stopAt = setsid ? -child.pid : child.pid;
+    groups.add(stopAt);
+    helpers.push(stopAt);
+  }
+  const stopHelpers = () => {
+    for (const pid of helpers) {
+      try {
+        Deno.kill(pid, "SIGTERM");
+      } catch { /* already gone */ }
+      groups.delete(pid);
+    }
+  };
+  // A sleeping machine stops the running time and not the clock: say so in the log, since
+  // whatever ran across the sleep (a timing, a test that waits) is not verified by it.
+  let clockAt = Date.now(), runningAt = performance.now();
+  Deno.unrefTimer(setInterval(() => {
+    const clock = Date.now(), running = performance.now();
+    const slept = sleptSeconds(clock - clockAt, running - runningAt);
+    clockAt = clock;
+    runningAt = running;
+    if (slept) {
+      log("note", {
+        detail: `the machine slept or froze for about ${
+          Math.round(slept / 60)
+        } min, until now: what was running across it is not verified`,
+      });
+    }
+  }, 20_000));
   const passed = new Set<number>();
   const started = new Set<number>();
   const running = new Map<number, Promise<{ n: number; stopped: string | null }>>();
@@ -1003,6 +1131,7 @@ This pull request is one layer of a stack: review and merge the layers from the 
         await fail(n, `phase ${n}: ${(e as Error).message}`);
         continue;
       }
+      lanes.set(n, freeLane(lanes.values()));
       worktrees.set(n, dir);
       running.set(
         n,
@@ -1016,6 +1145,7 @@ This pull request is one layer of a stack: review and merge the layers from the 
     const { n, stopped } = await Promise.race(running.values());
     running.delete(n);
     if (stopped) {
+      lanes.delete(n);
       await fail(n, stopped);
       continue;
     }
@@ -1025,6 +1155,7 @@ This pull request is one layer of a stack: review and merge the layers from the 
     } catch (e) {
       joined = `phase ${n}: ${(e as Error).message}`;
     }
+    lanes.delete(n);
     if (joined) await fail(n, joined);
     else passed.add(n);
   }
@@ -1033,11 +1164,13 @@ This pull request is one layer of a stack: review and merge the layers from the 
     await log("stop", {
       detail: failures.join("; ") + (left.length ? ` (not started: phase ${left.join(", ")})` : ""),
     });
+    stopHelpers();
     console.error(`speckit deliver: stopped: ${failures.join("; ")}`);
     console.error(`  log and gate output: ${state}`);
     return 1;
   }
   await log("run_end");
+  stopHelpers();
   console.log(`\nspeckit deliver: every planned phase of ${featureDir} passed its gate.`);
   const s = JSON.parse(Deno.readTextFileSync(`${state}/state.json`)) as {
     phases: { deferred: { id: string; reason: string }[] }[];

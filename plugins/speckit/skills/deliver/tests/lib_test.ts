@@ -4,6 +4,8 @@ import {
   deriveState,
   directNeeds,
   type Event,
+  expandEnv,
+  freeLane,
   levels,
   overlay,
   parseNeeds,
@@ -15,6 +17,7 @@ import {
   renderHtml,
   resolveNeeds,
   resolvePhase,
+  sleptSeconds,
   workflowSummary,
 } from "../scripts/run/lib.ts";
 
@@ -200,6 +203,22 @@ Deno.test("a finished phase whose push failed is done once a later run puts it o
   assertEquals([s.phases[1].status, s.phases[1].note, s.phases[1].pr], ["done", null, 7]);
 });
 
+Deno.test("a finished phase whose run was killed mid-step is done once a later run opens its pull request", () => {
+  const md = MD.replace("- [ ] T005", "- [x] T005");
+  const log = [
+    ev("run_start"),
+    ev("step_start", { phase: 2, step: "2-all" }),
+    ev("stop", { detail: "stopped by SIGTERM" }),
+    ev("run_start"),
+    ev("phase_pr", { phase: 2, pr: 7, url: "https://example.test/pull/7" }),
+  ];
+  const s = deriveState("f", md, log);
+  assertEquals([s.phases[1].status, s.phases[1].step, s.phases[1].pr], ["done", null, 7]);
+  assertEquals(deriveState("f", md, [...log, ev("run_end")]).phases[1].status, "done");
+  // With a task still open, the pull request alone does not complete the phase.
+  assertEquals(deriveState("f", MD, log).phases[1].status, "running");
+});
+
 Deno.test("a phase left running by a run that ended is shown as stopped", () => {
   const s = deriveState("001-sample", MD, [ev("step_start", { phase: 2, step: "2-all" })]);
   assertEquals(s.phases[1].status, "failed");
@@ -358,4 +377,29 @@ Deno.test("the tracker shows phases running side by side, a merge and a stopped 
   const ys = [...svg.matchAll(/<rect x="[\d.]+" y="([\d.]+)"/g)].map((m) => Number(m[1]));
   assertEquals(new Set(ys).size, 4);
   assertEquals(ys[2], ys[3]);
+});
+
+Deno.test("sleptSeconds counts a clock that ran ahead of the running time, from a minute", () => {
+  assertEquals(sleptSeconds(20_000, 20_000), 0);
+  assertEquals(sleptSeconds(65_000, 20_000), 0);
+  assertEquals(sleptSeconds(80_500, 20_000), 61);
+  assertEquals(sleptSeconds(6 * 3600_000, 20_000), 21580);
+});
+
+Deno.test("freeLane is the lowest lane no running phase holds", () => {
+  assertEquals(freeLane([]), 0);
+  assertEquals(freeLane([0]), 1);
+  assertEquals(freeLane([1]), 0);
+  assertEquals(freeLane([0, 1, 3]), 2);
+  assertEquals(freeLane(new Map([[7, 0], [9, 2]]).values()), 1);
+});
+
+Deno.test("expandEnv replaces the names it is given and leaves the rest", () => {
+  assertEquals(
+    expandEnv(
+      { A: "{feature}-p{phase}", B: "{worktrees}-target-{lane}", C: "plain", D: "{other} ${HOME} {}" },
+      { feature: "001-sample", phase: "03", lane: "1", worktrees: "/w/speckit-001-sample" },
+    ),
+    { A: "001-sample-p03", B: "/w/speckit-001-sample-target-1", C: "plain", D: "{other} ${HOME} {}" },
+  );
 });

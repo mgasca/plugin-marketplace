@@ -11,6 +11,14 @@ The `speckit:phase` workflow tells every agent it starts to read this file first
 - Never change Spec Kit's own files (`.specify/scripts`, `.specify/templates`) or this run's machinery (`.specify/deliver/`, `.speckit-deliver/`), unless your task's line names them.
 - Never use a resource that other work shares (a database, a device, a desktop session, a deployed environment) unless the repository's rules say how. A task that needs one is deferred to a person.
 
+## Checking your work
+
+- The gate runs the whole project's checks after your step (the repository's `.specify/deliver/gates.json` lists them). Check your own work with the narrowest command that covers it, and leave the whole-project runs to the gate unless your task's line names them.
+- Do not run a test that cannot pass until a later task is done. Say so under the task, and run it when that task is.
+- A failure that is already recorded as failing on the trunk is reported, not rerun.
+- Start a command that may run longer than a few minutes in the background with its output in a file, and wait for it to finish; do not poll it in a sleep loop.
+- Keep every variable this run exports set in every build and test command. Where one names a build folder outside your worktree, the phase before you in your lane left its build there: do not clean or delete it, and start from that variable where you need the path of something built.
+
 ## Other phases run beside yours
 
 The driver runs phases that do not need each other at the same time, each on its own branch in its own worktree. Work only in your phase's worktree: the one you were started in, or the one your prompt names. Change only what your task names. When your phase passes, the driver merges the phases that passed before it into your branch; if git reports conflicts, a repair run is asked to resolve them, keeping both sides.

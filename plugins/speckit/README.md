@@ -21,11 +21,13 @@ Invoke the skill as `/speckit:deliver specs/<feature>` (add `--dry-run` to see t
 
 1. The driver (`skills/deliver/scripts/run/driver.ts`) reads the `## Phase N:` sections of the feature's `tasks.md`. A phase starts once the phases it needs have passed; up to `--jobs` (default 2) run at once, each on its own branch in its own worktree.
 2. For each step of a phase (a phase with a "### Tests" section runs tests first, then implementation), the session runs `speckit:phase` in the phase's worktree.
-3. The driver gates the step with plain code: a clean tree, every task ticked with a commit that starts with its id or deferred with a reason, then the repository's gate commands. A failed gate gets one repair run.
-4. A phase that passes joins the stack. Phases that joined before it are merged into its branch, the gate runs again, its commits are replayed so the branch is linear, and it is pushed as the next draft pull request of a native GitHub stack.
+3. The driver gates the step with plain code: a clean tree, every task ticked with a commit that starts with its id or deferred with a reason, then the repository's gate commands, each timed in the log. A phase that changed no code can run a cheaper gate. A failed gate gets one repair run.
+4. A phase that passes joins the stack. Phases that joined before it (or the trunk, once the owner has merged them) are merged into its branch, the gate runs again, its commits are replayed so the branch is linear, and it is pushed as the next draft pull request of a native GitHub stack.
 5. Every event redraws a tracker page: the phases as a dependency graph coloured by status, each phase's branch and pull request, the tasks left for a person, and the log. The skill publishes it as an artifact.
 
-The driver never merges a pull request, and a run can be started again: ticked and deferred tasks are skipped.
+The driver never merges a pull request, and a run can be started again: ticked and deferred tasks are skipped, and a phase that was finished but had not joined is gated again first.
+
+The gates file can also give the phases of a lane one warm build folder, run commands beside the driver (to keep the machine awake), and print notes at the start of a run. The driver logs a note when the machine slept during a run.
 
 ### What runs at the same time
 

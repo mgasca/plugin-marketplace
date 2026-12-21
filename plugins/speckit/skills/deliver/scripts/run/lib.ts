@@ -363,6 +363,28 @@ export function readyPhases(
 }
 
 /**
+ * The lane a phase that starts now takes: the lowest number from 0 that no running phase holds.
+ * At most `jobs` phases run at once, so lanes stay below `jobs`. A phase keeps its lane until it
+ * has joined the stack, and what it leaves there (a build folder named by the lane) is found by
+ * the next phase to take it.
+ */
+export function freeLane(busy: Iterable<number>): number {
+  const held = new Set(busy);
+  let lane = 0;
+  while (held.has(lane)) lane++;
+  return lane;
+}
+
+/** `env` with each `{name}` of `vars` in its values replaced; other braces are left as they are. */
+export function expandEnv(env: Record<string, string>, vars: Record<string, string>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(env)) {
+    out[k] = v.replace(/\{([a-z]+)\}/g, (whole, name: string) => vars[name] ?? whole);
+  }
+  return out;
+}
+
+/**
  * tasks.md as the run sees it: the stack's copy, with each phase that has its own branch or
  * worktree read from that copy instead, since its ticks are there.
  */
@@ -435,13 +457,26 @@ export interface Event {
     | "phase_fail"
     | "phase_pr"
     | "stop"
+    | "note"
     | "run_end";
   phase?: number;
   step?: string;
   detail?: string;
+  /** On gate_pass and gate_fail: each gate command that ran, with its seconds. */
+  times?: string;
   branch?: string;
   pr?: number;
   url?: string;
+}
+
+/**
+ * How many seconds the machine slept or froze over an interval, from how far the clock moved
+ * and how far the running time did (which stands still while the machine sleeps); 0 under a
+ * minute, which is noise.
+ */
+export function sleptSeconds(clockMs: number, runningMs: number): number {
+  const s = Math.round((clockMs - runningMs) / 1000);
+  return s >= 60 ? s : 0;
 }
 
 export type Status = "done" | "running" | "failed" | "todo";
@@ -549,9 +584,12 @@ export function deriveState(feature: string, md: string | Phase[], log: Event[],
       p.status = complete.get(p.n) ? "done" : "running";
     }
     // A pull request is logged once the phase is on the stack, which a later run can do for a
-    // phase that passed its gate but could not be pushed: that ends the earlier stop.
-    if (e.event === "phase_pr" && complete.get(p.n) && p.status === "failed") {
+    // phase that passed its gate but could not be pushed, or whose run was killed in the
+    // middle of a step (its `stop` names no phase, so it still counts as running here): that
+    // ends the earlier stop.
+    if (e.event === "phase_pr" && complete.get(p.n) && p.status !== "done") {
       p.status = "done";
+      p.step = null;
       p.note = null;
     }
     if (e.event === "stop" && p.status === "running") p.status = "failed";
